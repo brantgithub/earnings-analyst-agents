@@ -118,34 +118,36 @@ MAX_REVISIONS = 2
 # --- THE WORKFLOW, WRAPPED IN A FUNCTION ---
 # Putting it in a function lets us call it with any ticker.
 # It returns both the analyst notes and the final brief.
-def analyze(ticker):
-
-    # Check the ticker BEFORE spending any API credits on the agents.
+# "log" is a function that receives progress messages.
+# By default it's print (so the command line works exactly as before).
+# The web app will pass in its own function to show messages on screen.
+def analyze(ticker, log=print):
+    # Check the ticker BEFORE spending any API credits.
     check = get_stock_data(ticker)
     if "error" in check:
-        raise ValueError(check["error"])   # stop here with a clear message
+        raise ValueError(check["error"])
 
-    # 1. Analyst gathers the facts (uses the tool).
-    print(f"Analyst working on {ticker}...")
+    log(f"🔎 Analyst: gathering data for {ticker}...")
     notes = run_agent(ANALYST_PROMPT, f"Analyze the stock {ticker}.", tools)
+    log("✅ Analyst: notes ready")
 
-    # 2. Writer makes the first draft.
-    print("Writer drafting...")
+    log("✍️ Writer: drafting the brief...")
     brief = run_agent(WRITER_PROMPT, f"Analyst notes:\n{notes}")
 
-    # 3. Review loop: Critic checks, Writer fixes, repeat.
     for attempt in range(1, MAX_REVISIONS + 1):
-        print(f"Critic reviewing (round {attempt})...")
+        log(f"🧐 Critic: reviewing (round {attempt})...")
         review = run_agent(
             CRITIC_PROMPT,
             f"ANALYST NOTES:\n{notes}\n\nDRAFT BRIEF:\n{brief}",
         )
-        print("  Critic says:", review[:100])  # show only the first 100 chars
 
         if review.strip().startswith("APPROVED"):
+            log("✅ Critic: approved")
             break
 
-        print("Writer revising...")
+        # Show the Critic's complaint so viewers can see the loop working.
+        log(f"⚠️ Critic found problems: {review[:200]}")
+        log("✍️ Writer: revising...")
         brief = run_agent(
             WRITER_PROMPT,
             f"Analyst notes:\n{notes}\n\n"
